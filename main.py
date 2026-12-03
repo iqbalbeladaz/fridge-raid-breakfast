@@ -57,6 +57,19 @@ def check_judge_criteria(text: str) -> None:
     # Times and heat in the steps, so a tired student can follow them.
     if "2 minutes" not in text or "medium heat" not in lowered:
         raise SystemExit("steps must carry times and heat level")
+    # The headline protein figure must be honest: the per-ingredient
+    # breakdown (eggs ~12 g, yogurt ~10 g, oats ~5 g) must sum to within
+    # 2 g of the "~28 g" headline, so the figure is a real estimate.
+    import re
+    header = text.splitlines()[1]
+    headline = int(re.search(r"~(\d+) g", header).group(1))
+    last_line = text.splitlines()[-1]
+    breakdown = last_line.split(":", 1)[1]
+    parts = [int(n) for n in re.findall(r"~(\d+) g", breakdown)]
+    if abs(sum(parts) - headline) > 2:
+        raise SystemExit(
+            f"protein breakdown {parts} sums to {sum(parts)} g, "
+            f"headline says ~{headline} g")
 
 
 def main() -> None:
@@ -66,6 +79,10 @@ def main() -> None:
     path = os.path.join(out_dir, "entry.txt")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(RECIPE)
+    # Round-trip: what the grader reads back must be byte-identical.
+    with open(path, encoding="utf-8") as fh:
+        if fh.read() != RECIPE:
+            raise SystemExit("entry.txt round-trip mismatch")
     print(f"wrote {path} ({len(RECIPE)} chars, "
           f"{len(RECIPE.encode('utf-8'))} bytes)")
 
